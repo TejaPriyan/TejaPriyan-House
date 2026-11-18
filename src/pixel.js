@@ -21,7 +21,7 @@ const LUM = {
     const w = (x + y) % 2 === 0 ? 18 : 0
     return 150 + w + rnd() * 45
   },
-  stone: (x, y) => {
+  stone: () => {
     const crack = rnd() > 0.9 ? -50 : 0
     return 140 + rnd() * 60 + crack
   },

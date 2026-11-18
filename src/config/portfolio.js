@@ -1,7 +1,5 @@
 // ALL portfolio text, links, colors and discoveries live here.
 // Empty URL strings automatically hide their buttons.
-// ALL portfolio text, links, colors and discoveries live here.
-// Empty URL strings automatically hide their buttons.
 export const portfolio = {
   name: 'Teja Priyan',
   title: 'Full Stack Developer & AI Specialist',

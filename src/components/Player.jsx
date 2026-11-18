@@ -1,12 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useStore, sfx, footstep } from '../store'
-import { objects, colliders } from '../world/layout'
+import { objects, resolvePlayerMove } from '../world/layout'
 import { useTouch, useTouchLook } from './TouchControls'
 
-const R = 0.35
 const interactables = objects.filter((o) => o.act)
-const hit = (x, z) => colliders.some((c) => x + R > c.x0 && x - R < c.x1 && z + R > c.z0 && z - R < c.z1)
 
 // One reusable interaction path for every object: run its act(), then record its discovery.
 const interact = () => {
@@ -57,7 +55,11 @@ export default function Player() {
       else if (e.target.tagName === 'CANVAS') {
         // On mobile, tapping canvas acts as interact (no pointer lock)
         if (isMobile()) interact()
-        else e.target.requestPointerLock()
+        else {
+          try {
+            e.target.requestPointerLock?.()?.catch?.(() => {})
+          } catch { /* pointer lock unavailable or rejected */ }
+        }
       }
     }
     addEventListener('keydown', kd); addEventListener('keyup', ku)
@@ -87,9 +89,8 @@ export default function Player() {
     s.vz += ((-ix * n + iz * c) * sp - s.vz) * a
 
     // axis-separated collision so you slide along walls
-    const nx = s.x + s.vx * dt, nz = s.z + s.vz * dt
-    if (!hit(nx, s.z)) s.x = Math.max(-20, Math.min(20, nx)); else s.vx = 0
-    if (!hit(s.x, nz)) s.z = Math.max(-20, Math.min(16, nz)); else s.vz = 0
+    const next = resolvePlayerMove(s.x, s.z, s.vx, s.vz, dt)
+    s.x = next.x; s.z = next.z; s.vx = next.vx; s.vz = next.vz
 
     // smooth look + head bob
     const f = 1 - Math.exp(-25 * dt)

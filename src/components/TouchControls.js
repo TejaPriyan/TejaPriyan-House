@@ -1,105 +1,112 @@
 import { useRef, useCallback, useEffect } from 'react'
+import { useThree } from '@react-three/fiber'
+import { useStore } from '../store'
 
-/**
- * Virtual joystick for mobile touch controls.
- * Returns dx, dz in [-1, 1] range via the store.
- */
-export function useTouch(stRef) {
+const isBlocked = () => {
+  const { started, modal, journalOpen } = useStore.getState()
+  return !started || !!modal || !!journalOpen
+}
+
+const getMidX = (target) => {
+  const rect = target?.getBoundingClientRect?.()
+  return rect && rect.width > 0 ? rect.left + rect.width * 0.5 : window.innerWidth * 0.5
+}
+
+const matchLeft = (c, midX) => c.clientX < midX
+const matchRight = (c, midX) => c.clientX >= midX
+const startJoystick = (t) => ({ id: t.identifier, sx: t.clientX, sy: t.clientY })
+const startLook = (t) => ({ id: t.identifier, lx: t.clientX, ly: t.clientY })
+
+function useCanvasTouch({ matchTouch, onStart, onMove, onReset }) {
+  const gl = useThree((s) => s.gl)
   const ongoingRef = useRef(null)
+  const blocked = useStore((s) => !s.started || !!s.modal || !!s.journalOpen)
+
+  useEffect(() => {
+    if (blocked) {
+      ongoingRef.current = null
+      onReset?.()
+    }
+  }, [blocked, onReset])
 
   const handleStart = useCallback((e) => {
-    // only track touches on the left half of the screen (movement)
-    const t = e.changedTouches[0]
-    if (t.clientX < window.innerWidth * 0.5) {
-      ongoingRef.current = { id: t.identifier, sx: t.clientX, sy: t.clientY }
-    }
-  }, [])
+    if (isBlocked() || ongoingRef.current) return
+    const midX = getMidX(e.currentTarget)
+    const t = Array.from(e.changedTouches).find((c) => matchTouch(c, midX))
+    if (t) ongoingRef.current = onStart(t)
+  }, [matchTouch, onStart])
 
   const handleMove = useCallback((e) => {
     if (!ongoingRef.current) return
-    const t = Array.from(e.changedTouches).find(
-      (c) => c.identifier === ongoingRef.current.id
-    )
+    if (isBlocked()) {
+      ongoingRef.current = null
+      onReset?.()
+      return
+    }
+    const t = Array.from(e.changedTouches).find((c) => c.identifier === ongoingRef.current.id)
     if (!t) return
-    const dx = (t.clientX - ongoingRef.current.sx) / 60
-    const dy = (t.clientY - ongoingRef.current.sy) / 60
+    if (e.cancelable) e.preventDefault()
+    onMove(t, ongoingRef.current)
+  }, [onMove, onReset])
+
+  const handleEnd = useCallback((e) => {
+    if (!ongoingRef.current) return
+    const t = Array.from(e.changedTouches).find((c) => c.identifier === ongoingRef.current.id)
+    if (t) {
+      ongoingRef.current = null
+      onReset?.()
+    }
+  }, [onReset])
+
+  useEffect(() => {
+    const el = gl?.domElement ?? document.querySelector('canvas')
+    if (!el) return
+    const opts = { passive: false }
+    el.addEventListener('touchstart', handleStart, opts)
+    el.addEventListener('touchmove', handleMove, opts)
+    el.addEventListener('touchend', handleEnd)
+    el.addEventListener('touchcancel', handleEnd)
+    return () => {
+      el.removeEventListener('touchstart', handleStart)
+      el.removeEventListener('touchmove', handleMove)
+      el.removeEventListener('touchend', handleEnd)
+      el.removeEventListener('touchcancel', handleEnd)
+    }
+  }, [gl, handleStart, handleMove, handleEnd])
+}
+
+/**
+ * Virtual joystick for mobile touch controls.
+ * Updates stRef.current.touchDx / touchDz in [-1, 1] range.
+ */
+export function useTouch(stRef) {
+  const onMove = useCallback((t, active) => {
+    const dx = (t.clientX - active.sx) / 60
+    const dy = (t.clientY - active.sy) / 60
     stRef.current.touchDx = Math.max(-1, Math.min(1, dx))
     stRef.current.touchDz = Math.max(-1, Math.min(1, dy))
   }, [stRef])
 
-  const handleEnd = useCallback((e) => {
-    if (!ongoingRef.current) return
-    const t = Array.from(e.changedTouches).find(
-      (c) => c.identifier === ongoingRef.current.id
-    )
-    if (t) {
-      ongoingRef.current = null
-      stRef.current.touchDx = 0
-      stRef.current.touchDz = 0
-    }
+  const onReset = useCallback(() => {
+    stRef.current.touchDx = 0
+    stRef.current.touchDz = 0
   }, [stRef])
 
-  useEffect(() => {
-    const opts = { passive: false }
-    document.addEventListener('touchstart', handleStart, opts)
-    document.addEventListener('touchmove', handleMove, opts)
-    document.addEventListener('touchend', handleEnd)
-    document.addEventListener('touchcancel', handleEnd)
-    return () => {
-      document.removeEventListener('touchstart', handleStart)
-      document.removeEventListener('touchmove', handleMove)
-      document.removeEventListener('touchend', handleEnd)
-      document.removeEventListener('touchcancel', handleEnd)
-    }
-  }, [handleStart, handleMove, handleEnd])
+  useCanvasTouch({ matchTouch: matchLeft, onStart: startJoystick, onMove, onReset })
 }
 
 /**
- * Touch look: right-half touch drags control camera yaw/pitch.
+ * Touch look: right-half canvas touch drags control camera yaw/pitch.
  */
 export function useTouchLook(stRef) {
-  const ongoingRef = useRef(null)
-
-  const handleStart = useCallback((e) => {
-    const t = e.changedTouches[0]
-    if (t.clientX >= window.innerWidth * 0.5) {
-      ongoingRef.current = { id: t.identifier, lx: t.clientX, ly: t.clientY }
-    }
-  }, [])
-
-  const handleMove = useCallback((e) => {
-    if (!ongoingRef.current) return
-    const t = Array.from(e.changedTouches).find(
-      (c) => c.identifier === ongoingRef.current.id
-    )
-    if (!t) return
-    const dx = t.clientX - ongoingRef.current.lx
-    const dy = t.clientY - ongoingRef.current.ly
+  const onMove = useCallback((t, active) => {
+    const dx = t.clientX - active.lx
+    const dy = t.clientY - active.ly
     stRef.current.ty -= dx * 0.004
     stRef.current.tp = Math.max(-1.2, Math.min(1.2, stRef.current.tp - dy * 0.004))
-    ongoingRef.current.lx = t.clientX
-    ongoingRef.current.ly = t.clientY
+    active.lx = t.clientX
+    active.ly = t.clientY
   }, [stRef])
 
-  const handleEnd = useCallback((e) => {
-    if (!ongoingRef.current) return
-    const t = Array.from(e.changedTouches).find(
-      (c) => c.identifier === ongoingRef.current.id
-    )
-    if (t) ongoingRef.current = null
-  }, [])
-
-  useEffect(() => {
-    const opts = { passive: false }
-    document.addEventListener('touchstart', handleStart, opts)
-    document.addEventListener('touchmove', handleMove, opts)
-    document.addEventListener('touchend', handleEnd)
-    document.addEventListener('touchcancel', handleEnd)
-    return () => {
-      document.removeEventListener('touchstart', handleStart)
-      document.removeEventListener('touchmove', handleMove)
-      document.removeEventListener('touchend', handleEnd)
-      document.removeEventListener('touchcancel', handleEnd)
-    }
-  }, [handleStart, handleMove, handleEnd])
+  useCanvasTouch({ matchTouch: matchRight, onStart: startLook, onMove })
 }

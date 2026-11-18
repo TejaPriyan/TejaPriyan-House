@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useCallback } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useStore } from '../store'
 import { objects } from '../world/layout'
 import { portfolio as p } from '../config/portfolio'
@@ -32,15 +32,16 @@ function LoadingScreen() {
   useEffect(() => {
     const steps = [8, 20, 35, 50, 65, 78, 90, 100]
     let i = 0
+    let doneTimer
     const iv = setInterval(() => {
       if (i < steps.length) {
         setProgress(steps[i]); i++
       } else {
         clearInterval(iv); setReady(true)
-        setTimeout(() => setLoaded(), 500)
+        doneTimer = setTimeout(() => setLoaded(), 500)
       }
     }, 280)
-    return () => clearInterval(iv)
+    return () => { clearInterval(iv); clearTimeout(doneTimer) }
   }, [setLoaded])
 
   const messages = [
@@ -252,7 +253,10 @@ function Modal() {
 function RoomLabel() {
   const [room, setRoom] = useState(null)
   const lastRoom = useRef(null)
+  const timerRef = useRef(null)
   const playerPos = useStore(s => s.playerPos)
+
+  useEffect(() => () => clearTimeout(timerRef.current), [])
 
   useEffect(() => {
     if (!playerPos) return
@@ -270,9 +274,10 @@ function RoomLabel() {
     }
 
     if (r && r !== lastRoom.current) {
+      clearTimeout(timerRef.current)
       lastRoom.current = r
       setRoom(r)
-      setTimeout(() => setRoom(null), 2500)
+      timerRef.current = setTimeout(() => setRoom(null), 2500)
     } else if (!r) {
       lastRoom.current = null
     }
@@ -285,10 +290,12 @@ function RoomLabel() {
 // ===== MOBILE CONTROLS OVERLAY =====
 function MobileControls() {
   const started = useStore(s => s.started)
+  const modal = useStore(s => s.modal)
+  const journalOpen = useStore(s => s.journalOpen)
   const [mobile, setMobile] = useState(false)
   useEffect(() => { setMobile(isMobile()) }, [])
 
-  if (!mobile || !started) return null
+  if (!mobile || !started || modal || journalOpen) return null
   return (
     <>
       {/* Left joystick zone indicator */}
@@ -321,7 +328,12 @@ function MobileControls() {
 export default function UI() {
   const s = useStore()
   const total = p.discoveries.length
-  const go = () => { s.start(); document.querySelector('canvas')?.requestPointerLock() }
+  const go = () => {
+    s.start()
+    try {
+      document.querySelector('canvas')?.requestPointerLock?.()?.catch?.(() => {})
+    } catch { /* pointer lock unavailable or rejected */ }
+  }
   const target = objects.find((o) => o.id === s.near)
 
   return (

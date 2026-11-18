@@ -2,7 +2,7 @@ import { useRef, useState, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Text, Sparkles, useGLTF, useTexture } from '@react-three/drei'
 import * as THREE from 'three'
-import { walls, objects } from '../world/layout'
+import { walls, objects, TREES, TREES2, CAMPFIRE_POS } from '../world/layout'
 import { portfolio as p } from '../config/portfolio'
 import { useStore } from '../store'
 import { PixBox, tex } from '../pixel'
@@ -51,7 +51,7 @@ function CodeScreen({ pos }) {
 }
 
 // Animated retro pixel-art TV scene
-function TVScreen({ pos, w = 1.6, h = 0.85 }) {
+function TVScreen({ pos, rotation = [0, 0, 0], w = 1.6, h = 0.85 }) {
   const [tvTex] = useState(() => {
     const c = document.createElement('canvas'); c.width = 64; c.height = 48
     const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; return t
@@ -128,7 +128,7 @@ function TVScreen({ pos, w = 1.6, h = 0.85 }) {
 
     tvTex.needsUpdate = true
   })
-  return <mesh position={pos}><planeGeometry args={[w, h]} /><meshBasicMaterial map={tvTex} /></mesh>
+  return <mesh position={pos} rotation={rotation}><planeGeometry args={[w, h]} /><meshBasicMaterial map={tvTex} /></mesh>
 }
 
 function Core() {
@@ -186,7 +186,7 @@ function Campfire() {
   })
 
   return (
-    <group position={[-3, 0, 10]}>
+    <group position={CAMPFIRE_POS}>
       {stones.map((pos, i) => (
         <mesh key={`cs${i}`} position={pos}><boxGeometry args={[0.14, 0.14, 0.14]} /><Mat color="#5a5a5a" /></mesh>
       ))}
@@ -244,34 +244,39 @@ function Avatar() {
 // Kenney 3D Coffee Cup on kitchen counter
 function CoffeeCup() {
   const { scene } = useGLTF(asset('models/coffee-cup.glb'))
-  return <primitive object={scene.clone()} position={[4.4, 1.05, 4.4]} scale={[1.5, 1.5, 1.5]} />
+  const model = useMemo(() => scene.clone(), [scene])
+  return <primitive object={model} position={[4.4, 1.05, 4.4]} scale={[1.5, 1.5, 1.5]} />
 }
 
 // Kenney Sports Car parked in the front driveway
 function CarModel() {
   const { scene } = useGLTF(asset('models/car.glb'))
-  return <primitive object={scene.clone()} position={[5.8, 0, 9.5]} rotation={[0, -0.4, 0]} scale={[1.2, 1.2, 1.2]} />
+  const model = useMemo(() => scene.clone(), [scene])
+  return <primitive object={model} position={[5.8, 0, 9.5]} rotation={[0, -0.4, 0]} scale={[1.2, 1.2, 1.2]} />
 }
 
 // Kenney Treasure Chest
 function ChestModel() {
   const { scene } = useGLTF(asset('models/chest.glb'))
-  return <primitive object={scene.clone()} position={[-5.8, 0, 8.5]} rotation={[0, 0.5, 0]} scale={[1.3, 1.3, 1.3]} />
+  const model = useMemo(() => scene.clone(), [scene])
+  return <primitive object={model} position={[-5.8, 0, 8.5]} rotation={[0, 0.5, 0]} scale={[1.3, 1.3, 1.3]} />
 }
+
+const FLOWER_SPOTS = [
+  [-1.6, 0, 7], [1.6, 0, 7],
+  [-1.6, 0, 9], [1.6, 0, 9],
+  [-1.6, 0, 11], [1.6, 0, 11],
+  [-1.6, 0, 13], [1.6, 0, 13],
+]
 
 // Kenney Flowers along entrance path
 function FlowerGarden() {
   const { scene } = useGLTF(asset('models/flower.glb'))
-  const spots = [
-    [-1.6, 0, 7], [1.6, 0, 7],
-    [-1.6, 0, 9], [1.6, 0, 9],
-    [-1.6, 0, 11], [1.6, 0, 11],
-    [-1.6, 0, 13], [1.6, 0, 13],
-  ]
+  const models = useMemo(() => FLOWER_SPOTS.map(() => scene.clone()), [scene])
   return (
     <group>
-      {spots.map((pos, i) => (
-        <primitive key={i} object={scene.clone()} position={pos} scale={[1.1, 1.1, 1.1]} />
+      {FLOWER_SPOTS.map((pos, i) => (
+        <primitive key={i} object={models[i]} position={pos} scale={[1.1, 1.1, 1.1]} />
       ))}
     </group>
   )
@@ -330,9 +335,6 @@ function Window({ x }) {
   )
 }
 
-const TREES = [[-12, 8], [-9, 13], [11, 9], [14, 3], [-14, -2], [12, -9], [-11, -10], [5, -12], [-4, -13], [16, 12]]
-// Extra varied trees for a richer forest look
-const TREES2 = [[-15, 10], [15, 8], [-13, 14], [13, 14], [-7, 14], [8, 14], [-16, 5], [17, 0], [-10, -13], [10, -12]]
 const LAMPS = [[-3, 6.5], [3, 6.5], [0, 14]]
 const Flat = ({ args, y = 0, x = 0, z = 0, color, pat = 'noise' }) => (
   <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[x, y, z]}>
@@ -364,7 +366,7 @@ export default function World() {
       <SkillTiles />
       <CodeScreen pos={[-3.9, 1.25, -4.49]} />
       <CodeScreen pos={[-2.1, 1.25, -4.49]} />
-      <TVScreen pos={[-7.58, 1.2, 1.6]} w={0.1} h={0.9} />
+      <TVScreen pos={[-7.58, 1.2, 1.6]} rotation={[0, Math.PI / 2, 0]} w={1.6} h={0.85} />
       <Core />
       <Steam />
       <Campfire />

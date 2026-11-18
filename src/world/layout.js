@@ -1,6 +1,6 @@
-import { portfolio as p } from '../config/portfolio'
-import { useStore, sfx } from '../store'
-import { props } from './props'
+import { portfolio as p } from '../config/portfolio.js'
+import { useStore, sfx } from '../store.js'
+import { props } from './props.js'
 
 // Every object is plain data: { id, pos, size, color, solid, emissive, name, label, discovery, act, when }
 // `act` makes it interactable, `solid` makes it a collider. Swap the box for a GLB later in World.jsx.
@@ -104,6 +104,44 @@ export const objects = [
   o('avatar', [0, 1, 2.2], [0.6, 2, 0.5], '#000', { hidden: 1, name: 'Talk to Teja', when: (f) => f.length >= D - 1, discovery: 'final', act: final }),
 ]
 
-export const colliders = [...walls, ...objects.filter((x) => x.solid)].map(({ pos: [x, , z], size: [w, , d] }) => ({
+export const TREES = [[-12, 8], [-9, 13], [11, 9], [14, 3], [-14, -2], [12, -9], [-11, -10], [5, -12], [-4, -13], [16, 12]]
+export const TREES2 = [[-15, 10], [15, 8], [-13, 14], [13, 14], [-7, 14], [8, 14], [-16, 5], [17, 0], [-10, -13], [10, -12]]
+export const CAMPFIRE_POS = [-3, 0, 10]
+
+export const PLAYER_RADIUS = 0.35
+export const PLAYER_BOUNDS = { minX: -20, maxX: 20, minZ: -20, maxZ: 16 }
+
+export const yardColliders = [
+  { id: 'campfire', pos: [CAMPFIRE_POS[0], 0.3, CAMPFIRE_POS[2]], size: [1.1, 0.6, 1.1] },
+  { id: 'pond', pos: [9, 0.25, 10], size: [2.8, 0.5, 2.2] },
+  { id: 'bench', pos: [-8, 0.5, 8], size: [1.8, 1.0, 0.7] },
+  ...TREES.map(([x, z], i) => ({ id: `tree-${i}`, pos: [x, 1, z], size: [0.7, 2, 0.7] })),
+  ...TREES2.map(([x, z], i) => ({ id: `tree2-${i}`, pos: [x, 0.7, z], size: [0.6, 1.4, 0.6] })),
+]
+
+export const toColliderBox = ({ pos: [x, , z], size: [w, , d] }) => ({
   x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2,
-}))
+})
+
+export const colliders = [...walls, ...objects.filter((x) => x.solid), ...yardColliders].map(toColliderBox)
+
+export const hitsCollider = (x, z, radius = PLAYER_RADIUS, list = colliders) =>
+  list.some((c) => x + radius > c.x0 && x - radius < c.x1 && z + radius > c.z0 && z - radius < c.z1)
+
+export const clampPlayerPos = (x, z, bounds = PLAYER_BOUNDS) => [
+  Math.max(bounds.minX, Math.min(bounds.maxX, x)),
+  Math.max(bounds.minZ, Math.min(bounds.maxZ, z)),
+]
+
+export const resolvePlayerMove = (x, z, vx, vz, dt, radius = PLAYER_RADIUS, list = colliders, bounds = PLAYER_BOUNDS) => {
+  const [cx, cz] = clampPlayerPos(x + vx * dt, z + vz * dt, bounds)
+  let nextX = x
+  let nextZ = z
+  let nextVx = vx
+  let nextVz = vz
+  if (!hitsCollider(cx, z, radius, list)) nextX = cx
+  else nextVx = 0
+  if (!hitsCollider(nextX, cz, radius, list)) nextZ = cz
+  else nextVz = 0
+  return { x: nextX, z: nextZ, vx: nextVx, vz: nextVz }
+}
