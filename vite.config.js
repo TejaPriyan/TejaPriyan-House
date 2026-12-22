@@ -9,10 +9,10 @@ export default defineConfig({
     chunkSizeWarningLimit: 600,
     rollupOptions: {
       output: {
-        manualChunks: {
-          'vendor-three': ['three'],
-          'vendor-react': ['react', 'react-dom'],
-          'vendor-r3f': ['@react-three/fiber', '@react-three/drei', '@react-three/postprocessing'],
+        manualChunks(id) {
+          if (id.includes('node_modules/three')) return 'vendor-three'
+          if (id.includes('node_modules/react-dom') || id.includes('node_modules/react/')) return 'vendor-react'
+          if (id.includes('node_modules/@react-three/')) return 'vendor-r3f'
         },
       },
     },
