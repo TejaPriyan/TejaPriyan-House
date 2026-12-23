@@ -1,0 +1,15 @@
+# TEJA PRIYAN HOUSE
+
+> Interactive 3D portfolio house built by Teja Priyan with React Three Fiber, Three.js, and Vite in a cozy pixel-art night world.
+
+## Live URLs
+- [Explore TEJA PRIYAN HOUSE](https://tejapriyan.github.io/TejaPriyan-House/)
+- [Source Code (GitHub)](https://github.com/TejaPriyan/TejaPriyan-House)
+
+## Highlights
+- Walkable 3D rooms showcasing AI/ML models, full-stack systems, games, and developer tools
+- Interactive avatar, custom pixel-art WebGL shaders, and post-processing lighting
+- Built with React 18, React Three Fiber, Drei, Postprocessing, Zustand, and Vite 8
+
+## Author
+- Teja Priyan — [GitHub](https://github.com/TejaPriyan)
